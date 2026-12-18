@@ -10,7 +10,8 @@ export default defineConfig({
     allowedHosts: [
       'admin-flowershow.kushaldulani.xyz',
       'localhost',
-      '.kushaldulani.xyz'
+      '.kushaldulani.xyz',
+      'anpr-central-fe.projectsanddemoserver.com'
     ],
     proxy: {
       '/api': {

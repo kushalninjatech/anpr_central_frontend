@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { X, Building2, MapPin, FileText, Camera, Activity, Key, Copy, RefreshCw, Eye, EyeOff } from 'lucide-react';
-import { format } from 'date-fns';
+import { X, Building2, MapPin, FileText, Camera, Activity, Key, Copy, RefreshCw, Eye, EyeOff, Wifi, WifiOff } from 'lucide-react';
+import { format, formatDistanceToNow } from 'date-fns';
 import { toast } from 'react-toastify';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { organizationApi, adminApi } from '../services/api';
@@ -26,6 +26,14 @@ export default function OrganizationViewModal({
     queryKey: ['org-stats', organization?.id],
     queryFn: () => adminApi.getOrganizationStats(organization!.id).then((res) => res.data),
     enabled: isOpen && !!organization,
+  });
+
+  // Fetch camera status
+  const { data: cameraStatusData, isLoading: isCameraStatusLoading } = useQuery({
+    queryKey: ['camera-status', organization?.id],
+    queryFn: () => organizationApi.getCameraStatus(organization!.id).then((res) => res.data),
+    enabled: isOpen && !!organization,
+    refetchInterval: 60_000, // auto-refresh every 60 s
   });
 
   const regenerateTokenMutation = useMutation({
@@ -187,6 +195,103 @@ export default function OrganizationViewModal({
                 </div>
               </div>
             )}
+
+            {/* Connection Status */}
+            <div className="flex items-start gap-3">
+              <div className="bg-gray-100 p-2 rounded-lg">
+                <Activity className="h-4 w-4 text-gray-600" />
+              </div>
+              <div>
+                <p className="text-sm font-medium text-gray-700">Connection Status</p>
+                <div className="flex items-center gap-2 mt-0.5">
+                  <span
+                    className={`px-2.5 py-0.5 text-xs font-semibold rounded-full ${
+                      (orgStats?.is_online ?? organization.is_online)
+                        ? 'bg-emerald-100 text-emerald-700'
+                        : 'bg-rose-100 text-rose-700'
+                    }`}
+                  >
+                    {(orgStats?.is_online ?? organization.is_online) ? 'Online' : 'Offline'}
+                  </span>
+                  <span className="text-xs text-gray-500">
+                    {(orgStats?.last_active_at ?? organization.last_active_at)
+                      ? `(Last active: ${format(new Date(orgStats?.last_active_at ?? organization.last_active_at ?? ''), 'MMM dd, yyyy HH:mm')})`
+                      : '(Never active)'}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* Camera Status Section */}
+            <div className="pt-4 border-t border-gray-100">
+              <div className="flex items-center justify-between mb-3">
+                <div className="flex items-center gap-2">
+                  <div className="bg-gray-100 p-2 rounded-lg">
+                    <Camera className="h-4 w-4 text-gray-600" />
+                  </div>
+                  <p className="text-sm font-medium text-gray-700">Camera Status</p>
+                </div>
+                {cameraStatusData && (
+                  <div className="flex items-center gap-1.5">
+                    <span className="flex items-center gap-1 px-2 py-0.5 text-xs font-semibold bg-emerald-100 text-emerald-700 rounded-full">
+                      <Wifi className="h-3 w-3" />
+                      {cameraStatusData.online_count} online
+                    </span>
+                    <span className="flex items-center gap-1 px-2 py-0.5 text-xs font-semibold bg-rose-100 text-rose-700 rounded-full">
+                      <WifiOff className="h-3 w-3" />
+                      {cameraStatusData.offline_count} offline
+                    </span>
+                  </div>
+                )}
+              </div>
+
+              {isCameraStatusLoading ? (
+                <div className="text-xs text-gray-400 text-center py-3">Loading camera status…</div>
+              ) : !cameraStatusData || cameraStatusData.cameras.length === 0 ? (
+                <div className="text-xs text-gray-400 text-center py-3">No camera data available</div>
+              ) : (
+                <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
+                  {cameraStatusData.cameras.map((cam) => (
+                    <div
+                      key={cam.camera_id}
+                      className={`flex items-center justify-between px-3 py-2 rounded-xl border text-xs ${
+                        cam.is_online
+                          ? 'bg-emerald-50 border-emerald-100'
+                          : 'bg-rose-50 border-rose-100'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2">
+                        <span
+                          className={`w-2 h-2 rounded-full flex-shrink-0 ${
+                            cam.is_online ? 'bg-emerald-500' : 'bg-rose-400'
+                          }`}
+                        />
+                        <span className="font-medium text-gray-800 truncate max-w-[140px]">
+                          {cam.camera_name || cam.camera_id}
+                        </span>
+                        {cam.camera_name && cam.camera_name !== cam.camera_id && (
+                          <span className="text-gray-400 truncate max-w-[80px]">({cam.camera_id})</span>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-1.5 flex-shrink-0">
+                        <span
+                          className={`font-semibold ${
+                            cam.is_online ? 'text-emerald-700' : 'text-rose-600'
+                          }`}
+                        >
+                          {cam.is_online ? 'Online' : 'Offline'}
+                        </span>
+                        {cam.last_active_at && (
+                          <span className="text-gray-400">
+                            · {formatDistanceToNow(new Date(cam.last_active_at), { addSuffix: true })}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
 
             {/* Status */}
             <div className="flex items-center justify-between pt-4 border-t border-gray-100">

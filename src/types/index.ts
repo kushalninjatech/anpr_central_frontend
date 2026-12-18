@@ -15,6 +15,8 @@ export interface Organization {
   location_count?: number;
   camera_count?: number;
   detection_count?: number;
+  is_online?: boolean;
+  last_active_at?: string | null;
 }
 
 export interface OrganizationCreate {
@@ -162,6 +164,22 @@ export interface CameraListResponse {
   total: number;
 }
 
+export interface CameraStatus {
+  camera_id: string;
+  camera_name: string | null;
+  is_online: boolean;
+  last_active_at: string | null;
+}
+
+export interface CameraStatusListResponse {
+  organization_id: number;
+  organization_name: string;
+  cameras: CameraStatus[];
+  total_cameras: number;
+  online_count: number;
+  offline_count: number;
+}
+
 // Dashboard Stats (System Stats for Super Admin)
 export interface DashboardStats {
   total_organizations: number;
@@ -188,6 +206,8 @@ export interface OrganizationStats {
   detection_count: number;
   created_at: string;
   updated_at: string;
+  is_online?: boolean;
+  last_active_at?: string | null;
 }
 
 // Health Types

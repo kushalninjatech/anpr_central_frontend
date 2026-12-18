@@ -10,6 +10,7 @@ import {
   Trash2,
   Eye,
   MapPin,
+  Activity,
 } from 'lucide-react';
 import { organizationApi } from '../services/api';
 import OrganizationModal from '../components/OrganizationModal';
@@ -22,6 +23,7 @@ import Pagination from '../components/Pagination';
 export default function Organizations() {
   const queryClient = useQueryClient();
   const [searchQuery, setSearchQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'online' | 'offline'>('all');
   const [currentPage, setCurrentPage] = useState(0);
   const pageSize = 9;
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -30,13 +32,12 @@ export default function Organizations() {
   const [selectedOrg, setSelectedOrg] = useState<Organization | null>(null);
 
   const { data, isLoading } = useQuery({
-    queryKey: ['organizations', currentPage, pageSize, searchQuery],
+    queryKey: ['organizations', searchQuery],
     queryFn: () => {
-      const page = currentPage + 1;
       if (searchQuery.trim()) {
-        return organizationApi.search(searchQuery.trim(), page, pageSize);
+        return organizationApi.search(searchQuery.trim(), 1, 1000);
       }
-      return organizationApi.getAll(page, pageSize);
+      return organizationApi.getAll(1, 1000);
     },
   });
 
@@ -79,9 +80,21 @@ export default function Organizations() {
     },
   });
 
-  const organizations = data?.data.organizations || [];
-  const totalOrgs = data?.data.total || 0;
+  const allOrganizations = data?.data.organizations || [];
+
+  // Filter by connection status
+  const filteredOrganizations = allOrganizations.filter((org) => {
+    if (statusFilter === 'online') return org.is_online;
+    if (statusFilter === 'offline') return !org.is_online;
+    return true;
+  });
+
+  const totalOrgs = filteredOrganizations.length;
   const totalPages = Math.ceil(totalOrgs / pageSize);
+
+  // Paginate client-side
+  const startIndex = currentPage * pageSize;
+  const organizations = filteredOrganizations.slice(startIndex, startIndex + pageSize);
 
   const handleSubmit = (formData: OrganizationCreate | OrganizationUpdate) => {
     if (selectedOrg) {
@@ -133,17 +146,36 @@ export default function Organizations() {
         </button>
       </div>
 
-      {/* Search */}
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="relative flex-1 min-w-[200px]">
+      {/* Search and Filters */}
+      <div className="flex flex-wrap items-center gap-4 justify-between bg-white/50 backdrop-blur-sm p-3.5 rounded-2xl border border-white/50 shadow-sm">
+        <div className="relative flex-1 min-w-[260px]">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-400" />
           <input
             type="text"
             placeholder="Search organizations..."
             value={searchQuery}
             onChange={(e) => { setSearchQuery(e.target.value); setCurrentPage(0); }}
-            className="w-full pl-10 pr-4 py-2.5 bg-white/80 backdrop-blur-sm border border-gray-200 rounded-xl focus:ring-2 focus:ring-primary-500 focus:border-primary-500 shadow-sm"
+            className="w-full pl-10 pr-4 py-2 bg-white border border-gray-200 rounded-xl focus:ring-2 focus:ring-primary-500 focus:border-primary-500 shadow-sm text-sm"
           />
+        </div>
+
+        <div className="flex items-center gap-1 bg-gray-100 p-1 rounded-xl">
+          {(['all', 'online', 'offline'] as const).map((filter) => (
+            <button
+              key={filter}
+              onClick={() => {
+                setStatusFilter(filter);
+                setCurrentPage(0);
+              }}
+              className={`px-4 py-1.5 text-xs font-semibold rounded-lg transition-all capitalize ${
+                statusFilter === filter
+                  ? 'bg-white text-gray-900 shadow-sm'
+                  : 'text-gray-500 hover:text-gray-900'
+              }`}
+            >
+              {filter}
+            </button>
+          ))}
         </div>
       </div>
 
@@ -187,15 +219,26 @@ export default function Organizations() {
                     <p className="text-sm text-gray-500">{org.code}</p>
                   </div>
                 </div>
-                <span
-                  className={`badge ${
-                    org.is_active
-                      ? 'badge-success'
-                      : 'badge-danger'
-                  }`}
-                >
-                  {org.is_active ? 'Active' : 'Inactive'}
-                </span>
+                <div className="flex flex-col items-end gap-1.5">
+                  <span
+                    className={`badge ${
+                      org.is_active
+                        ? 'badge-success'
+                        : 'badge-danger'
+                    }`}
+                  >
+                    {org.is_active ? 'Active' : 'Inactive'}
+                  </span>
+                  <span
+                    className={`badge ${
+                      org.is_online
+                        ? 'bg-emerald-100 text-emerald-700 border border-emerald-200'
+                        : 'bg-rose-100 text-rose-700 border border-rose-200'
+                    }`}
+                  >
+                    {org.is_online ? 'Online' : 'Offline'}
+                  </span>
+                </div>
               </div>
 
               {org.description && (
@@ -209,6 +252,14 @@ export default function Organizations() {
                     <span className="truncate">{org.location}</span>
                   </div>
                 )}
+                <div className="flex items-center gap-2 text-sm text-gray-500">
+                  <Activity className="h-4 w-4" />
+                  <span className="truncate">
+                    {org.last_active_at
+                      ? `Last active: ${format(new Date(org.last_active_at), 'MMM dd, HH:mm')}`
+                      : 'Last active: Never'}
+                  </span>
+                </div>
               </div>
 
               <div className="pt-4 border-t border-gray-100 space-y-3 mt-auto">

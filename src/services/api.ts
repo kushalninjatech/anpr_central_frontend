@@ -9,6 +9,7 @@ import type {
   LocationUpdate,
   LocationListResponse,
   CameraListResponse,
+  CameraStatusListResponse,
   Detection,
   DashboardStats,
   OrganizationStats,
@@ -95,6 +96,9 @@ export const organizationApi = {
 
   regenerateToken: (id: number) =>
     api.post<Organization>(`${API_V1_PREFIX}/organizations/${id}/regenerate-token`),
+
+  getCameraStatus: (id: number) =>
+    api.get<CameraStatusListResponse>(`${API_V1_PREFIX}/organizations/${id}/camera-status`),
 };
 
 // Location API
